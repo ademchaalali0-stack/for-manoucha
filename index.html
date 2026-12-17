@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For Manoucha</title>
+<meta name="claude:search" content="A love website styled as a layered paper heart mountain you can turn and pull apart, with a day to night slider. Each trail stop opens a mini game, memes, a quiz, a playful question or a love letter.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600&family=Instrument+Serif:ital@1&family=Anton&family=Caveat:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b1a2e;--soft:#7c6275;--hot:#e2384d;--card:#fff;--table:#dcd5cc;--rule:#eadfe2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--table);color:var(--ink);font:500 16px/1.45 "Instrument Sans",system-ui,sans-serif;min-height:100vh;transition:background .3s}
+h1,h2{font:italic 400 2rem/1.1 "Instrument Serif",serif;margin-bottom:10px}
+p{color:var(--soft)}
+button{font:600 1rem "Instrument Sans",system-ui,sans-serif;border:0;border-radius:99px;padding:12px 22px;background:var(--hot);color:#fff;cursor:pointer;margin-top:12px}
+button:focus-visible,input:focus-visible{outline:3px solid #f0a020;outline-offset:2px}
+#app{display:grid;grid-template-columns:1fr 340px;gap:16px;padding:16px;min-height:100vh}
+#view{position:relative;height:calc(100vh - 32px);min-height:380px;perspective:1400px;touch-action:none;cursor:grab;overflow:hidden;border-radius:20px;background:radial-gradient(#0000 0 1.2px,#0000 1.3px),radial-gradient(#8a7a6e55 1px,#0000 1.6px) 0 0/28px 28px}
+#world{position:absolute;left:50%;top:58%;transform-style:preserve-3d;width:var(--s);height:var(--s);margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2)}
+.layer{position:absolute;inset:0;pointer-events:none;transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+.layer svg{width:100%;height:100%;overflow:visible}
+.pin{position:absolute;margin:0;padding:6px 11px;background:#fff;color:var(--ink);white-space:nowrap;font-size:.8rem;box-shadow:0 4px 12px #0004;transform-origin:50% 100%;transition:transform .5s,background .2s}
+.pin.done{background:var(--ink);color:#fff}
+#side{display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border-radius:14px;box-shadow:0 0 0 1px var(--rule),0 10px 24px -14px #0006;padding:14px 16px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:#a58c99}
+#nums{display:grid;grid-template-columns:repeat(3,1fr);margin-top:4px}
+#nums b{display:block;font-size:1.3rem}
+.card input[type=range]{width:100%;accent-color:var(--hot);margin-top:6px}
+#ways button{display:flex;gap:10px;width:100%;margin:2px 0 0;padding:7px 8px;background:none;color:var(--ink);text-align:left;border-radius:9px;font-weight:500}
+#ways button:hover{background:#f6eff1}
+#ways i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--hot);color:#fff;font-size:12px}
+#toggle{position:absolute;left:50%;bottom:14px;translate:-50% 0;background:var(--ink);white-space:nowrap}
+#modal{position:fixed;inset:0;z-index:10;background:#1c0f24b0;display:grid;place-items:center;padding:16px;overflow:auto}
+#modal[hidden]{display:none}
+main{width:100%;max-width:420px;position:relative}
+#close{position:absolute;right:10px;top:10px;z-index:3;margin:0;width:36px;height:36px;padding:0;background:var(--ink)}
+section{background:var(--card);border-radius:20px;padding:44px 20px 24px;text-align:center;box-shadow:0 24px 60px #0007;animation:pop .35s}
+section[hidden]{display:none}
+@keyframes pop{from{transform:translateY(20px);opacity:0}}
+body.night{--table:#1e1830}
+body.night #view{background-image:radial-gradient(#fff6 1px,#0000 1.6px)}
+body.night .pin{box-shadow:0 0 18px 6px #ffc46a99}
+@media (max-width:760px){#app{grid-template-columns:1fr;padding:10px}#view{height:62vh}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="view"><div id="world"></div><button id="toggle">Take it apart</button></div>
+<aside id="side">
+ <div class="card"><span class="eyebrow">Tour</span><h1>The trail to Manoucha's heart</h1><p>Drag to turn. Tap a stop to play.</p></div>
+ <div class="card"><div id="nums"><div><span class="eyebrow">Distance</span><b>∞ km</b></div><div><span class="eyebrow">Stops</span><b id="count">0 / 6</b></div><div><span class="eyebrow">Love</span><b>100%+</b></div></div></div>
+ <div class="card"><label class="eyebrow" for="sun">Sun: slide into our night</label><input id="sun" type="range" min="0" max="100" value="20"></div>
+ <div class="card"><span class="eyebrow">Waypoints</span><div id="ways"></div></div>
+</aside>
+</div>
+<div id="modal" hidden><main>
+<button id="close" aria-label="Back to the mountain">✕</button>
+
+<style>#face{font-size:5rem}#bar{height:18px;border-radius:9px;background:#ffe3ea;overflow:hidden;margin-top:14px}#fill{height:100%;width:0;background:var(--hot);transition:width 2.4s}</style>
+<section id="s0">
+  <h1>⚠️ WARNING ⚠️</h1>
+  <div id="face">🕵️</div>
+  <p id="scanmsg">Suspiciously cute person detected. Please verify.</p>
+  <div id="bar"><div id="fill"></div></div>
+  <button id="scan">Scan my face</button>
+</section>
+
+<style>#sky{position:relative;height:330px;overflow:hidden;border-radius:18px;background:#fff0f4;margin-top:10px;touch-action:manipulation}#sky button{position:absolute;margin:0;padding:6px;background:none;font-size:2.4rem;line-height:1}#oops{min-height:1.5em;font-weight:800;color:var(--hot)}</style>
+<section id="s1" hidden>
+  <h2>LEVEL 1: STEAL MY HEART</h2>
+  <p>Catch 12 hearts. Avoid the broccoli. <b id="score">0 / 12</b></p>
+  <div id="sky"></div>
+  <p id="oops" aria-live="polite"></p>
+  <button id="start">Start</button>
+  <button class="next" hidden>Next level</button>
+</section>
+
+<style>.meme{background:#111;border-radius:18px;padding:16px 10px;color:#fff;font:1.35rem/1.25 Anton,Impact,sans-serif;text-transform:uppercase;min-height:290px;display:flex;flex-direction:column;justify-content:space-between;align-items:center}.meme b{font-weight:400;font-size:5rem;line-height:1.3}</style>
+<section id="s2" hidden>
+  <h2>LEVEL 2: PREMIUM MEMES</h2>
+  <div class="meme" aria-live="polite"><span id="top"></span><b id="pic"></b><span id="bot"></span></div>
+  <button id="more">Another one 😂</button>
+</section>
+
+<style>#opts button{display:block;width:100%;background:#ffe3ea;color:var(--ink)}#say{min-height:1.6em;margin-top:14px;font-weight:800;color:var(--hot)}</style>
+<section id="s3" hidden>
+  <h2>LEVEL 3: THE SERIOUS EXAM</h2>
+  <p id="q"></p>
+  <div id="opts"></div>
+  <p id="say" aria-live="polite"></p>
+  <button id="qnext" hidden>Next</button>
+</section>
+
+<style>#arena{position:relative;height:280px}#arena button{position:absolute;margin:0;top:40px;transition:left .15s,top .15s,transform .2s}#yes{left:12%}#no{left:62%;background:#cdb8c6;color:var(--ink)}</style>
+<section id="s4" hidden>
+  <h2>FINAL BOSS</h2>
+  <p id="ask">Manoucha, do you love me?</p>
+  <div id="arena"><button id="yes">YES 💖</button><button id="no">No</button></div>
+</section>
+
+<style>#s5{background:linear-gradient(#0d0724,#2a0a3d);color:#fff}#s5 p{color:#e8cfe0}#stars{position:relative;aspect-ratio:1;margin-top:8px}#stars svg{position:absolute;inset:0;width:100%;height:100%}#line{fill:none;stroke:#ff6f9c;stroke-width:1;stroke-dasharray:400;stroke-dashoffset:400;transition:stroke-dashoffset 2.5s,fill 1s 2s}#line.on{stroke-dashoffset:0;fill:#e0245e66}#stars button{position:absolute;margin:0;padding:8px;background:none;font-size:1.3rem;transform:translate(-50%,-50%);filter:grayscale(1) brightness(2)}#stars button.lit{filter:none;font-size:1.8rem}#letter{font:700 1.55rem/1.35 Caveat,cursive;background:#fff6e8;color:var(--ink);border-radius:14px;padding:18px;margin-top:14px;text-align:left}#extras button{display:block;width:100%}.coupon{background:#ffc94d;color:var(--ink);border-radius:14px}#hold{touch-action:none;user-select:none;-webkit-user-select:none}</style>
+<section id="s5" hidden>
+  <h2>OUR LITTLE SKY</h2>
+  <p id="hint">Light up every star ✨</p>
+  <div id="stars"><svg viewBox="0 0 100 100" aria-hidden="true"><path id="line" d="M50 32 L65 18 L85 24 L88 45 L72 66 L50 86 L28 66 L12 45 L15 24 L35 18 Z"/></svg></div>
+  <div id="letter" hidden></div>
+  <div id="extras" hidden>
+    <button class="coupon">🎟️ 1 free hug, no expiry</button>
+    <button class="coupon">🎟️ You choose the food. I won't argue.</button>
+    <button class="coupon">🎟️ Win 1 argument instantly</button>
+    <button id="hold">Hold to send me love 💗 0%</button>
+    <button id="again">Play again</button>
+  </div>
+</section>
+</main></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/canvas-confetti/1.9.3/confetti.browser.min.js"></script>
+<script>
+// ✏️ EDIT YOUR TEXTS HERE
+const MEMES=[ // [top text, emoji, bottom text]
+ ["Her: I'm not hungry","🍟👀","Also her: eating all my fries"],
+ ["Me waiting for your reply","💀","It's been 2 whole minutes"],
+ ["Her: I'll be ready in 5 minutes","🧓","Me, three generations later"],
+ ["Me: I'm a strong independent man","🥺","Her: ignores me for 1 hour"],
+ ["Why did the phone propose?","📱💍","It finally found a good connection"],
+ ["Are you a charger?","🔋","Because without you I'm at 1%"],
+ ["Me trying to stay mad at you","😠➡️🥰","Record: 4 seconds"]
+];
+const QUIZ=[
+ ["Who is the cutest person in the world?",["Manoucha","Also Manoucha"],"Correct. There was no other option."],
+ ["When you say \"I'm fine\", what does it mean?",["I'm fine","RUN"],"Noted. Running with chocolate 🍫"],
+ ["Who is the boss here?",["Manoucha","Manoucha, obviously"],"I'm not even going to argue 🫡"],
+ ["How much do I love you?",["A lot","Too much","More than that"],"Still not enough. It's more."]
+];
+const LETTER="Manoucha,\nI could have just sent you a heart. But you deserve a whole sky.\nYou make normal days feel special, and I'd choose you again every single time.\nI love you. ❤️";
+const NOS=["Are you sure?","My heart just said ouch 🥺","Error 404: \"No\" not found","Nice try 😏","The button is on my side"];
+
+const $=id=>document.getElementById(id);
+const done=new Set();
+let st=window.claude?.hot?.data?.step||0, qi=0, mi=0, score=0, dodges=0, lit=0, love=0, timer, typer, holder;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const boom=()=>window.confetti?.({particleCount:120,spread:90,origin:{y:.7},disableForReducedMotion:true});
+if(!calm)setInterval(()=>{const h=document.createElement('span');h.className='float';h.textContent=['💗','✨','🌸','💘'][Math.random()*4|0];h.style.left=Math.random()*95+'vw';document.body.appendChild(h);setTimeout(()=>h.remove(),9000)},700);
+
+function show(n){
+  clearInterval(timer);clearInterval(typer);clearInterval(holder);st=n;
+  for(let i=0;i<6;i++)$('s'+i).hidden=i!==n;
+  $('modal').hidden=false;$('modal').scrollTop=0;done.add(n);mark();
+  if(n===0){$('fill').style.width='0';$('scan').disabled=false;$('face').textContent='🕵️';$('scanmsg').textContent='Suspiciously cute person detected. Please verify.'}
+  if(n===1){score=0;$('score').textContent='0 / 12';$('sky').innerHTML='';$('oops').textContent='';$('start').hidden=false;document.querySelector('#s1 .next').hidden=true}
+  if(n===2){mi=0;meme()}
+  if(n===3){qi=0;quiz()}
+  if(n===4){dodges=0;$('ask').textContent='Manoucha, do you love me?';$('yes').style.transform='';$('no').style.cssText=''}
+  if(n===5)sky();
+}
+$('scan').onclick=()=>{
+  $('scan').disabled=true;$('fill').style.width='100%';$('scanmsg').textContent='Scanning... 👀';
+  setTimeout(()=>{$('face').textContent='😍';$('scanmsg').textContent='Result: 1000% cute. Access granted, Manoucha.';boom();setTimeout(()=>{if(st===0&&!$('modal').hidden)show(1)},2200)},2500);
+};
+$('start').onclick=()=>{
+  $('start').hidden=true;
+  timer=setInterval(()=>{
+    const h=document.createElement('button'),bad=Math.random()<.22;
+    h.textContent=bad?'🥦':['❤️','💖','💘'][Math.random()*3|0];
+    h.setAttribute('aria-label',bad?'Broccoli':'Heart');
+    h.style.left=Math.random()*82+'%';h.style.top='-50px';
+    $('sky').appendChild(h);
+    let y=-50;
+    const fall=()=>{if(!h.isConnected)return;y+=1.9;h.style.top=y+'px';y>330?h.remove():requestAnimationFrame(fall)};
+    fall();
+    h.onpointerdown=h.onclick=()=>{
+      if(!h.isConnected)return;h.remove();
+      score=bad?Math.max(0,score-1):score+1;
+      $('oops').textContent=bad?'Eww, broccoli! -1 🤢':'';
+      $('score').textContent=score+' / 12';
+      if(score===12){clearInterval(timer);boom();$('sky').innerHTML='<p style="padding-top:130px">Heart stolen. Calling the police... jk, keep it 💕</p>';document.querySelector('#s1 .next').hidden=false}
+    };
+  },500);
+};
+document.querySelector('#s1 .next').onclick=()=>show(2);
+function meme(){const [a,e,b]=MEMES[mi];$('top').textContent=a;$('pic').textContent=e;$('bot').textContent=b;$('more').textContent=mi<MEMES.length-1?'Another one 😂':'Next level 💪'}
+$('more').onclick=()=>{if(mi<MEMES.length-1){mi++;meme()}else show(3)};
+function quiz(){
+  const [q,a,r]=QUIZ[qi];
+  $('q').textContent=q;$('say').textContent='';$('qnext').hidden=true;$('opts').innerHTML='';
+  a.forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{$('say').textContent=r;$('qnext').hidden=false};$('opts').appendChild(b)});
+}
+$('qnext').onclick=()=>{if(qi<QUIZ.length-1){qi++;quiz()}else show(4)};
+function dodge(e){
+  e.preventDefault();
+  const n=$('no'),a=$('arena');
+  n.style.left=Math.random()*(a.clientWidth-n.offsetWidth)+'px';
+  n.style.top=110+Math.random()*(a.clientHeight-110-n.offsetHeight)+'px';
+  $('ask').textContent=NOS[dodges%NOS.length];
+  $('yes').style.transform=`scale(${Math.min(1+ ++dodges*.15,2)})`;
+}
+$('no').onpointerenter=$('no').onpointerdown=$('no').onclick=dodge;
+$('yes').onclick=()=>{boom();show(5)};
+function sky(){
+  lit=0;love=0;$('letter').hidden=true;$('extras').hidden=true;$('line').classList.remove('on');
+  $('hint').textContent='Light up every star ✨';$('hold').textContent='Hold to send me love 💗 0%';
+  $('stars').querySelectorAll('button').forEach(b=>b.remove());
+  const pts=$('line').getAttribute('d').match(/\d+ \d+/g);
+  pts.forEach((p,i)=>{
+    const [x,y]=p.split(' '),b=document.createElement('button');
+    b.textContent='⭐';b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label','Star '+(i+1));
+    b.onclick=()=>{if(b.classList.contains('lit'))return;b.classList.add('lit');if(++lit===pts.length)reveal()};
+    $('stars').appendChild(b);
+  });
+}
+function reveal(){
+  $('line').classList.add('on');boom();$('hint').textContent='Look what you made 🥹';
+  $('letter').hidden=false;$('letter').textContent='';
+  const c=[...LETTER];let i=0;$('letter').style.whiteSpace='pre-wrap';
+  typer=setInterval(()=>{$('letter').textContent+=c[i++];if(i===c.length){clearInterval(typer);$('extras').hidden=false}},calm?1:45);
+}
+document.querySelectorAll('.coupon').forEach(b=>b.onclick=()=>{boom();if(!b.textContent.startsWith('✅'))b.textContent='✅ Claimed! Screenshot and send it to me'});
+function holdStart(){
+  clearInterval(holder);
+  holder=setInterval(()=>{love+=4;$('hold').textContent=love<100?`Sending love... ${love}%`:'Love received 💞 (∞%)';if(love>=100){clearInterval(holder);boom()}},80);
+}
+const holdStop=()=>clearInterval(holder);
+$('hold').onpointerdown=()=>{if(love<100)holdStart()};
+['pointerup','pointerleave','pointercancel'].forEach(t=>$('hold').addEventListener(t,holdStop));
+$('hold').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat&&love<100)holdStart()};
+$('hold').onkeyup=holdStop;
+$('again').onclick=()=>{done.clear();close()};
+
+// the paper mountain
+const STOPS=[["Base camp: cuteness check",50,93],["Steal my heart",12,62],["Meme valley",89,62],["The serious exam",14,22],["The big question",86,22],["Summit: our sky",50,52]];
+const HEART='M50 92C20 72 4 54 4 33C4 17 16 7 30 7C40 7 47 13 50 21C53 13 60 7 70 7C84 7 96 17 96 33C96 54 80 72 50 92Z';
+const COL=['#8fae86','#b5c493','#e6d3a8','#f0b9a4','#ee8f8c','#e8626f','#e2384d','#f48b9a','#fff4f4'];
+let yaw=-12,tilt=52,open=false,drag=null,moved=false;
+const layers=COL.map((c,i)=>{
+  const d=document.createElement('div'),k=1-i*.082;d.className='layer';
+  const tf=`translate(50 50) scale(${k}) translate(-50 -50)`;
+  d.innerHTML=`<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="${tf}"><path d="${HEART}" fill="#3d1030" opacity=".22" transform="translate(1.5 3)"/><path d="${HEART}" fill="${c}" stroke="#fff" stroke-width=".7"/><path d="${HEART}" fill="none" stroke="#3d103033" stroke-width=".35" transform="translate(50 50) scale(.95) translate(-50 -50)"/></g></svg>`;
+  $('world').appendChild(d);return d;
+});
+const pins=STOPS.map(([name,x,y],i)=>{
+  const p=document.createElement('button');p.className='pin';p.textContent=(i+1)+' · '+['📍','💘','😂','📝','💍','⭐'][i];
+  p.setAttribute('aria-label',name);p.title=name;p.style.left=x+'%';p.style.top=y+'%';p.onclick=()=>show(i);$('world').appendChild(p);
+  const w=document.createElement('button');w.innerHTML=`<i>${i+1}</i><span></span>`;w.lastChild.textContent=name;w.onclick=()=>show(i);$('ways').appendChild(w);
+  return p;
+});
+function mark(){pins.forEach((p,i)=>p.classList.toggle('done',done.has(i)));$('count').textContent=done.size+' / 6'}
+function draw(){
+  const v=$('view'),size=Math.min(v.clientWidth*.82,v.clientHeight*.7,560),gap=size*(open?.085:.028);
+  $('world').style.setProperty('--s',size+'px');
+  $('world').style.transform=`rotateX(${tilt}deg) rotateZ(${yaw}deg)`;
+  layers.forEach((l,i)=>l.style.transform=`translateZ(${i*gap}px)`);
+  pins.forEach((p,i)=>p.style.transform=`translate(-50%,-100%) translateZ(${(COL.length-1)*gap+22}px) rotateZ(${-yaw}deg) rotateX(${-tilt}deg)`);
+  $('toggle').textContent=open?'Put it back together':'Take it apart';
+}
+const v=$('view');
+v.onpointerdown=e=>{if(e.target.closest('button'))return;drag=[e.clientX,e.clientY];v.setPointerCapture(e.pointerId)};
+v.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.4;tilt=Math.max(10,Math.min(70,tilt-(e.clientY-drag[1])*.3));drag=[e.clientX,e.clientY];draw()};
+v.onpointerup=v.onpointercancel=()=>drag=null;
+v.addEventListener('wheel',e=>{if((e.deltaY>0)!==open){e.preventDefault();open=!open;draw()}},{passive:false});
+$('toggle').onclick=()=>{open=!open;draw()};
+$('sun').oninput=()=>{const n=$('sun').value>60;document.body.classList.toggle('night',n)};
+function close(){clearInterval(timer);clearInterval(typer);clearInterval(holder);$('modal').hidden=true;mark()}
+$('close').onclick=close;
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+addEventListener('resize',draw);
+const saved=window.claude?.hot?.data||{};
+(saved.done||[]).forEach(i=>done.add(i));
+window.claude?.hot?.snapshot(()=>({step:st,open:!$('modal').hidden,done:[...done]}));
+draw();mark();
+if(saved.open)show(st);else setTimeout(()=>{open=true;draw()},700);
+</script>
+</body>
+</html>

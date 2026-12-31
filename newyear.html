@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy New Year, Manoucha</title>
+<meta name="claude:search" content="An animated New Year greeting: a glowing rose with tulips and lilies, a love message line by line and a name written in sparks. Tap to open, drag to orbit.">
+<style>
+  :root { --accent:#e8347e; --dim:#78787e; --ink:#e6e6e8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#030104; overflow:hidden; color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif; user-select:none; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+  canvas.drag { cursor:grabbing; }
+  #hud { position:fixed; inset:0; pointer-events:none; transition:opacity .3s; }
+  #hud.off { opacity:0; }
+  #hud * { pointer-events:none; }
+  .corner { position:absolute; width:34px; height:34px; border:2px solid #3c2836; }
+  .c1 { top:20px; left:20px; border-right:0; border-bottom:0; } .c2 { top:20px; right:20px; border-left:0; border-bottom:0; }
+  .c3 { bottom:20px; left:20px; border-right:0; border-top:0; } .c4 { bottom:20px; right:20px; border-left:0; border-top:0; }
+  #chips { position:absolute; top:max(28px,3vh); left:50%; transform:translateX(-50%); display:flex; gap:10px; }
+  #chips button { pointer-events:auto; cursor:pointer; font:700 13px/1 Consolas,"JetBrains Mono",monospace; letter-spacing:.04em;
+    color:var(--dim); background:rgba(22,18,26,.7); border:1px solid #221e26; border-radius:99px; padding:9px 15px; }
+  #chips button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #chips button:hover:not(.on) { color:#fff; }
+  #user { position:absolute; top:max(70px,7vh); right:56px; font:15px Consolas,monospace; color:var(--dim); }
+  #counters { position:absolute; left:56px; bottom:max(70px,6.5vh); display:flex; gap:56px; }
+  .num { font:800 clamp(30px,3.4vh,46px)/1 "Space Grotesk","Segoe UI",Arial,sans-serif; color:#fff; font-variant-numeric:tabular-nums; }
+  .lab { font:10px Consolas,monospace; letter-spacing:.12em; color:var(--dim); margin-top:5px; }
+  #clock { position:absolute; right:56px; bottom:max(76px,7vh); font:12px Consolas,monospace; color:var(--dim); }
+  #barwrap { position:absolute; left:56px; right:56px; bottom:max(32px,3vh); height:18px; pointer-events:auto !important; cursor:pointer; display:flex; align-items:center; }
+  #bar { position:relative; width:100%; height:2px; background:#281824; }
+  #fill { position:absolute; left:0; top:0; height:2px; width:0; background:var(--accent); }
+  #caption { position:absolute; left:0; right:0; bottom:max(170px,17vh); text-align:center; opacity:0;
+    font:italic 400 clamp(20px,2.7vh,34px)/1.45 "Cormorant Garamond",Garamond,Georgia,"Times New Roman",serif; color:#ffe8f0;
+    text-shadow:0 2px 14px #000; }
+  #year { position:absolute; left:0; right:0; top:max(150px,15vh); text-align:center; opacity:0; letter-spacing:.06em;
+    font:800 clamp(26px,5vh,64px)/1.1 "Space Grotesk","Segoe UI",Arial,sans-serif;
+    background:linear-gradient(180deg,#fff2c4,#ffc65a 55%,#ff8fb8); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 18px rgba(255,190,90,.55)); }
+  #hint { position:absolute; left:0; right:0; top:max(112px,11vh); animation:hintfade 1s 9s forwards; text-align:center; font:11px Consolas,monospace; color:#4a4450; }
+  @keyframes hintfade { to { opacity:0; } }
+  #err { position:fixed; inset:0; display:none; place-items:center; text-align:center; padding:30px; font:16px/1.5 Consolas,monospace; color:#f88; }
+  #chips,#counters,#clock,#hint,.corner { display:none; }
+  #caption { opacity:0; padding:0 9vw; bottom:max(70px,9vh); font-size:clamp(23px,3.4vh,38px); }
+  #year { top:21vh; font-size:clamp(20px,3.4vh,44px); }
+  #name { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; cursor:default; }
+  #open { position:fixed; inset:0; z-index:5; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px;
+    background:#030104; border:0; cursor:pointer; color:#ffe8f0; font:italic clamp(34px,6vh,60px) Garamond,Georgia,serif; transition:opacity 1s; }
+  #open small { font:14px system-ui,sans-serif; letter-spacing:.2em; color:#e8347e; }
+  #open.gone { opacity:0; pointer-events:none; }
+  #user { top:auto; bottom:8px; right:12px; font-size:10px; opacity:.5; }
+  #caption { font-size:clamp(20px,2.9vh,36px); padding:0 6vw; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+  <div id="chips"></div>
+  <div id="user">diamondart.dev</div>
+  <div id="counters">
+    <div><div class="num" id="nPhrases">0</div><div class="lab">WISHES WOVEN</div></div>
+    <div><div class="num" id="nLangs">0</div><div class="lab">LANGUAGES</div></div>
+  </div>
+  <div id="clock">00:00</div>
+  <div id="barwrap"><div id="bar"><div id="fill"></div></div></div>
+  <div id="caption">Every language has its own way<br>of wishing you a brighter year.</div>
+  <div id="year">Happy New Year 2027</div>
+  <div id="hint">drag: orbit · wheel: zoom · space: pause · ←/→: seek · F: fullscreen · H: hide interface · double-click: reset view</div>
+</div>
+<canvas id="name"></canvas>
+<button id="open">For Manoucha ♥<small>TAP TO OPEN</small></button>
+<div id="err"></div>
+
+<script>
+"use strict";
+/* ============================== settings ============================== */
+const DURATION = 46.0;
+const PHASES = [["bud",0],["stem",7],["bloom",14],["read",23],["2027",28.5]];
+const CAMERA = [ // time, target x y z, distance, elevation (deg)
+  [0.0, 0.00, 0.20, 0.0, 2.30, 10], [7.0, 0.00, 0.15, 0.0, 2.60, 8], [10.5, 0.00,-0.45, 0.0, 3.80, 6],
+  [14.0,0.00,-0.30, 0.0, 3.40, 12], [18.0,0.00, 0.05, 0.0, 1.50, 38], [22.0, 0.12, 0.08, 0.0, 0.80, 64],
+  [24.5,0.17, 0.07, 0.0, 0.36, 62], [27.5,0.14, 0.07, 0.0, 0.36, 62], [30.0, 0.00,-0.35, 0.0, 2.40, 35],
+  [32.5,0.00,-0.18, 0.0, 3.70, 14],  [36.0,0.00,-0.15, 0.0, 3.60, 16]];
+const AZ_RATE = 0.17, FOV = 40, NEAR = 0.02, FAR = 30;
+const TOTAL_WORDS = 22186;
+const WORD_H = 0.0078;
+const PETALS = 34, PETAL_WORDS = 15200, STEPS = 48, GOLDEN = 2.399963;
+const CLOSED = [52,34,12,-12,-38,-62].map((v,i)=>[40,26,10,-10,-30,-50][i]);
+const OPEN_INNER = [10,14,8,-2,-12,-20], OPEN_OUTER = [36,44,38,26,22,44];
+const BLOOM_T = [12.5, 21.5];
+const STEM_POINTS = [[0.02,-1.42,0],[-0.10,-0.95,0.05],[0.10,-0.50,-0.04],[0,-0.05,0]];
+const LEAVES = [[0.55,0,0.62,0.17,0.30],[0.38,200,0.50,0.14,0.08]];
+const C = { bud:[255,70,172], deep:[190,18,96], pink:[247,96,170], pale:[255,200,226], white:[255,242,249],
+            stem:[120,238,186], leaf:[110,236,176], sepal:[80,190,150], scatter:[255,48,150] };
+
+const PHRASES = ["Happy New Year","Feliz Año Nuevo","Bonne Année","Frohes Neues Jahr","Felice Anno Nuovo","Feliz Ano Novo","Gelukkig Nieuwjaar",
+"Gott Nytt År","Godt Nyttår","Godt Nytår","Hyvää Uutta Vuotta","Gleðilegt nýtt ár","Szczęśliwego Nowego Roku","Šťastný nový rok","Boldog Új Évet",
+"Un An Nou Fericit","Честита Нова година","Срећна Нова година","Sretna Nova godina","Srečno novo leto","С Новым годом","З Новим роком",
+"З Новым годам","Καλή Χρονιά","Mutlu Yıllar","سنة جديدة سعيدة","שנה אזרחית טובה","سال نو مبارک","नया साल मुबारक","শুভ নববর্ষ","نیا سال مبارک",
+"புத்தாண்டு வாழ்த்துக்கள்","నూతన సంవత్సర శుభాకాంక్షలు","ಹೊಸ ವರ್ಷದ ಶುಭಾಶಯಗಳು","പുതുവത്സരാശംസകൾ","नवीन वर्षाच्या शुभेच्छा","નવા વર્ષની શુભકામનાઓ",
+"ਨਵਾਂ ਸਾਲ ਮੁਬਾਰਕ","नयाँ वर्षको शुभकामना","සුභ අලුත් අවුරුද්දක්","สวัสดีปีใหม่","Chúc mừng năm mới","Selamat Tahun Baru","Manigong Bagong Taon",
+"新年快乐","新年快樂","あけましておめでとう","새해 복 많이 받으세요","Шинэ жилийн мэнд хүргэе","សួស្តីឆ្នាំថ្មី","ສຸກສັນວັນປີໃໝ່","မင်္ဂလာရှိသော နှစ်သစ်ပါစေ",
+"გილოცავთ ახალ წელს","Շնորհավոր Նոր Տարի","Yeni iliniz mübarək","Жаңа жылыңызбен","Yangi yil muborak","Heri ya Mwaka Mpya","Gelukkige Nuwe Jaar",
+"Unyaka omusha omuhle","Unyaka omtsha omnandi","መልካም አዲስ ዓመት","Ọdún Tuntun Ayọ̀","Barka da sabuwar shekara","Blwyddyn Newydd Dda","Athbhliain faoi mhaise",
+"Bliadhna Mhath Ùr","Feliç Any Nou","Urte Berri On","Bo Ano Novo","Laimīgu Jauno gadu","Laimingų Naujųjų Metų","Head uut aastat","Gëzuar Vitin e Ri",
+"Среќна Нова Година","Sena Tajba","E schéint neit Joer","Feliĉan Novjaron","Felix Annus Novus","Hauʻoli Makahiki Hou","Ngā mihi o te tau hou",
+"Manuia le Tausaga Fou","Bònn ane","Lokkich Nijjier","Bloavezh mat","Bledhen Nowydh Da","A Guid New Year","א גוט יאר","Яңа ел белән","Sala te pîroz be",
+"نوی کال مو مبارک شه","نئون سال مبارڪ","Bon Annu","Sugeng Warsa Enggal","Sannad Cusub Oo Kheyr leh","Gore Idzva Rakanaka","Umwaka mushya muhire","Afọ Ọhụrụ Ọma"];
+const LANG_COUNT = PHRASES.length; PHRASES.push("2027","Happy New Year 2027");
+
+/* ============================== helpers ============================== */
+const TAU = Math.PI*2;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const rnd = mulberry32(7);
+const U = (a,b)=>a+(b-a)*rnd();
+const randn = ()=>{let u=0;while(!u)u=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*rnd());};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const smooth=(lo,hi,x)=>{x=clamp((x-lo)/(hi-lo),0,1);return x*x*(3-2*x);};
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1e-9;return [a[0]/l,a[1]/l,a[2]/l];};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function bezier(p,n){const o=[];for(let i=0;i<n;i++){const t=i/(n-1),u=1-t;
+  o.push([0,1,2].map(c=>u*u*u*p[0][c]+3*u*u*t*p[1][c]+3*u*t*t*p[2][c]+t*t*t*p[3][c]));}return o;}
+function gradient(pts){return pts.map((_,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],d=(Math.min(pts.length-1,i+1)-Math.max(0,i-1))||1;
+  return [(b[0]-a[0])/d,(b[1]-a[1])/d,(b[2]-a[2])/d];});}
+function interpPts(pts,idx){const i=clamp(Math.floor(idx),0,pts.length-2),w=idx-i;return [0,1,2].map(c=>lerp(pts[i][c],pts[i+1][c],w));}
+function interp1(xs,ys,x){ // np.interp
+  if(x<=xs[0])return ys[0]; if(x>=xs[xs.length-1])return ys[ys.length-1];
+  let i=0;while(xs[i+1]<x)i++;return lerp(ys[i],ys[i+1],(x-xs[i])/(xs[i+1]-xs[i]));}
+function track(t,keys){
+  t=clamp(t,keys[0][0],keys[keys.length-1][0]);
+  let i=0;while(i<keys.length-2&&keys[i+1][0]<=t)i++;
+  const n=keys[0].length-1,out=[];
+  const slope=j=>{const a=keys[Math.max(0,j-1)],b=keys[Math.min(keys.length-1,j+1)];return k=>(b[k]-a[k])/(b[0]-a[0]);};
+  const h=keys[i+1][0]-keys[i][0],u=(t-keys[i][0])/h,s0=slope(i),s1=slope(i+1);
+  for(let k=1;k<=n;k++){const a=keys[i][k],b=keys[i+1][k];
+    out.push((2*u**3-3*u**2+1)*a+(u**3-2*u**2+u)*h*s0(k)+(-2*u**3+3*u**2)*b+(u**3-u**2)*h*s1(k));}
+  return out;}
+const bloomAt=t=>smooth(BLOOM_T[0],BLOOM_T[1],t)*(1+0.012*Math.sin(t*0.9));
+
+/* ============================== phrase atlas ============================== */
+const FONT = '80px "Segoe UI","Nirmala UI","Leelawadee UI","Malgun Gothic","Microsoft YaHei","Yu Gothic","Noto Sans","Arial Unicode MS",Arial,sans-serif';
+const BOXH = 104, PAD = 24;
+function buildAtlas(){
+  const m = document.createElement("canvas").getContext("2d"); m.font = FONT;
+  const widths = PHRASES.map(p=>Math.ceil(m.measureText(p).width)+6);
+  const AW = 4096; let x=PAD, y=PAD; const rects=[];
+  for(const w of widths){ if(x+w+PAD>AW){x=PAD;y+=BOXH+PAD;} rects.push([x,y,w,BOXH]); x+=w+PAD; }
+  let AH=1024; while(AH<y+BOXH+PAD)AH*=2;
+  const cv=document.createElement("canvas"); cv.width=AW; cv.height=AH;
+  const g=cv.getContext("2d"); g.font=FONT; g.fillStyle="#fff"; g.textBaseline="middle";
+  PHRASES.forEach((p,i)=>g.fillText(p,rects[i][0]+3,rects[i][1]+BOXH/2+2));
+  return {cv,AW,AH,rects,aspect:rects.map(r=>(r[2]-6)/BOXH)};
+}
+
+/* ============================== world generation ============================== */
+const atlas = buildAtlas();
+const words = [];            // each: {petal, pid,s,v,tilt,phase | pos,dir,nrm,col, appear}
+const pet = (()=>{            // petal parameters
+  const f=[],phi=[],r0=[],L=[],half=[],opens=[],closed=[],open=[];
+  const s=[...Array(STEPS+1)].map((_,j)=>j/STEPS), knots=[0,.2,.4,.6,.8,1];
+  const base=s.map(x=>interp1(knots,CLOSED.map(d=>d*Math.PI/180),x));
+  const inner=s.map(x=>interp1(knots,OPEN_INNER.map(d=>d*Math.PI/180),x));
+  const outer=s.map(x=>interp1(knots,OPEN_OUTER.map(d=>d*Math.PI/180),x));
+  for(let i=0;i<PETALS;i++){
+    const fi=i/(PETALS-1); f.push(fi); phi.push(i*GOLDEN);
+    r0.push(0.03+0.12*Math.pow(fi,0.8)); L.push(0.20+0.42*Math.pow(fi,0.9)); half.push(1.05-0.45*fi); opens.push(0.45*(1-fi));
+    open.push(inner.map((v,j)=>v+(outer[j]-v)*fi));
+    const goal=0.02+0.05*(1-fi); let lo=-1.6,hi=1.6;
+    for(let it=0;it<30;it++){const mid=(lo+hi)/2;let sum=0;for(let j=0;j<=STEPS;j++)sum+=Math.sin(base[j]+mid);
+      const tip=r0[i]+L[i]*sum/STEPS; if(tip<goal)lo=mid;else hi=mid;}
+    closed.push(base.map(v=>v+(lo+hi)/2));
+  }
+  return {f,phi,r0,L,half,opens,closed,open};
+})();
+
+function addPetals(){
+  const w=pet.L.map((l,i)=>l*(0.1+pet.r0[i]+0.5*pet.f[i])), wsum=w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<PETALS;i++){
+    const need=Math.max(8,Math.round(PETAL_WORDS*w[i]/wsum)); let got=0;
+    while(got<need){
+      const s=0.03+0.97*Math.sqrt(rnd()), v=U(-1,1);
+      const edge=Math.sqrt(clamp(1-((s-0.78)/0.22)**2,0,1));
+      if(s>0.78&&Math.abs(v)>edge)continue;
+      words.push({petal:true,pid:i,s,v,tilt:randn()*0.35,phase:U(0,TAU),shine:U(0.7,1.15)*U(0.8,1.1),appear:6*Math.pow(rnd(),1.3)});
+      got++;
+    }
+  }
+}
+function addStem(path){
+  const tans=gradient(path).map(norm);
+  for(let n=0;n<2800;n++){
+    const u=rnd(), idx=u*(path.length-1), P=interpPts(path,idx), T=norm(interpPts(tans,idx));
+    const side=norm(cross(T,[0,0,1])), up=cross(T,side), a=U(0,TAU);
+    const out=add(mul(side,Math.cos(a)),mul(up,Math.sin(a)));
+    const rad=0.028+0.012*smooth(0.85,1,u), pos=add(P,mul(out,rad));
+    const around=norm(cross(out,T)), al=randn()*0.55;
+    words.push({petal:false,pos,dir:norm(add(mul(T,Math.cos(al)),mul(around,Math.sin(al)))),nrm:out,
+      col:mul(C.stem,U(0.6,1.15)/255),shine:1,appear:6+4*u+U(0,0.8)});
+  }
+}
+function polylineWords(points,density,jitter){
+  const arc=[0];for(let i=1;i<points.length;i++)arc.push(arc[i-1]+Math.hypot(...sub(points[i],points[i-1])));
+  const total=arc[arc.length-1], n=Math.max(3,Math.round(total*density)), tans=gradient(points).map(norm), out=[];
+  for(let k=0;k<n;k++){const at=U(0,total);let i=0;while(i<arc.length-2&&arc[i+1]<at)i++;
+    const w=(at-arc[i])/((arc[i+1]-arc[i])||1);
+    const p=[0,1,2].map(c=>lerp(points[i][c],points[i+1][c],w)+randn()*jitter);
+    out.push({pos:p,dir:norm([0,1,2].map(c=>lerp(tans[i][c],tans[i+1][c],w))),u:at/total});}
+  return out;
+}
+function addLeaf(path,at,azimuth,length,width,rise){
+  const idx=at*(path.length-1), root=interpPts(path,idx), az=azimuth*Math.PI/180;
+  const out=[Math.cos(az),0,Math.sin(az)], up=[0,1,0];
+  const mid=bezier([root,add(add(root,mul(out,0.25*length)),mul(up,0.10*length)),
+    add(add(root,mul(out,0.62*length)),mul(up,0.25*length+rise*0.5)),add(add(root,mul(out,length)),mul(up,rise))],160);
+  const tan=gradient(mid).map(norm), side=tan.map(t=>norm(cross(t,up))), nrm=tan.map((t,i)=>cross(t,side[i]));
+  const half=mid.map((_,i)=>{const s=i/(mid.length-1);return width*Math.pow(Math.max(Math.sin(Math.PI*Math.pow(s,0.8)),0),0.7);});
+  const at_=(s,v)=>{const j=clamp(s,0,1)*(mid.length-1),P=interpPts(mid,j),S=interpPts(side,j),N=interpPts(nrm,j),h=interp1([...mid.keys()],half,j);
+    return add(add(P,mul(S,v*h)),mul(N,0.30*Math.abs(v)*h));};
+  const ss=[...Array(160)].map((_,i)=>i/159), lines=[];
+  lines.push([ss.map(s=>at_(s,1)),1.2],[ss.map(s=>at_(s,-1)),1.2],[ss.map(s=>at_(s,0)),1.0]);
+  const jj=[...Array(30)].map((_,i)=>i/29);
+  for(let k=0;k<8;k++){const s0=0.10+0.78*k/8;for(const sg of [1,-1])lines.push([jj.map(j=>at_(s0+0.24*Math.pow(j,0.9),sg*j)),0.75]);}
+  for(const [pts,gain] of lines)for(const w of polylineWords(pts,210*gain,0.0022))
+    words.push({petal:false,pos:w.pos,dir:w.dir,nrm:norm([randn(),randn()+1.2,randn()]),
+      col:mul(C.leaf,U(0.6,1.1)*(0.7+0.35*gain)/255),shine:1,appear:9+3*w.u+0.8*(at-0.3)+U(0,0.8)});
+}
+function addSepals(){
+  for(let k=0;k<5;k++){const a=TAU*(k+0.3)/5,out=[Math.cos(a),0,Math.sin(a)],up=[0,1,0];
+    const pts=bezier([sub(mul(out,0.05),mul(up,0.01)),sub(mul(out,0.28),mul(up,0.13)),sub(mul(out,0.50),mul(up,0.07)),add(mul(out,0.66),mul(up,0.10))],60);
+    for(const w of polylineWords(pts,260,0.0018))words.push({petal:false,pos:w.pos,dir:w.dir,nrm:norm([randn(),randn(),randn()]),
+      col:mul(C.sepal,U(0.6,1.1)/255),shine:1,appear:11+2.5*w.u+U(0,0.6)});}
+}
+function addCap(n){
+  for(let i=0;i<n;i++){const r=0.16*Math.sqrt(rnd()),a=U(0,TAU);
+    words.push({petal:false,pos:[r*Math.cos(a),0.05+0.25*r,r*Math.sin(a)],dir:[-Math.sin(a),0,Math.cos(a)],nrm:[0,1,0],
+      col:mul(C.deep,1.25*U(0.7,1.15)/255),shine:1,appear:4+3*rnd()});}
+}
+addPetals();
+const stemPath=bezier(STEM_POINTS,400);
+addStem(stemPath);
+for(const l of LEAVES)addLeaf(stemPath,...l);
+addSepals(); addCap(1800);
+while(words.length>TOTAL_WORDS){const i=Math.floor(rnd()*words.length);words[i]=words[words.length-1];words.pop();}
+
+/* tulips and pink lilies around the rose */
+function addStroke(pts,col,appear,dens){for(const w of polylineWords(pts,dens,0.0025))
+  words.push({petal:false,pos:w.pos,dir:w.dir,nrm:norm([randn(),randn()+1,randn()]),col:mul(col,U(0.65,1.15)/255),shine:1,appear:appear+2*w.u+U(0,0.8)});}
+function addFlower(kind,angle,radius,height,when){
+  const c=[radius*Math.cos(angle),height,radius*Math.sin(angle)];
+  addStroke(bezier([[c[0]*0.15,-1.42,c[2]*0.15],[c[0]*0.3,-1.0,c[2]*0.3],[c[0]*0.9,height-0.45,c[2]*0.9],c],80),C.stem,when,420);
+  const n=6, lily=kind==="lily";
+  for(let k=0;k<n;k++){const a=TAU*k/n+angle, out=[Math.cos(a),0,Math.sin(a)], side=[-Math.sin(a),0,Math.cos(a)];
+    for(const v of [-1,-0.66,-0.33,0,0.33,0.66,1]){
+      const pts=[...Array(30)].map((_,i)=>{const t=i/29, wid=Math.sin(Math.PI*Math.pow(t,0.8))*(lily?0.062:0.085)*v;
+        const r=lily?0.26*t:0.12*Math.sin(t*2.2)+0.01, y=lily?0.19*Math.sin(t*2.3)-0.02*v*v:0.25*t;
+        return add(add(c,mul(out,r)),add(mul(side,wid),[0,y,0]));});
+      addStroke(pts,lily?(Math.abs(v)>0.8?C.white:v===0?C.deep:C.pink):(v===0?C.pale:C.bud),when+1,230);}}
+}
+[["lily",0.3,0.55,-0.34],["tulip",1.35,0.50,-0.52],["lily",2.4,0.56,-0.55],["tulip",3.45,0.52,-0.30],["lily",4.5,0.54,-0.46],["tulip",5.55,0.55,-0.58]]
+  .forEach(([k,a,r,h],i)=>addFlower(k,a,r,h,9+i*0.7));
+const N = words.length;
+// language assignment (few languages at the start, all of them later)
+const order=[...Array(LANG_COUNT).keys()].sort(()=>rnd()-0.5);
+const INFO_COUNT = N;
+const first = new Float32Array(PHRASES.length).fill(1e9);
+
+/* pack instance buffer */
+const STRIDE=33, buf=new Float32Array(N*STRIDE), appearArr=new Float32Array(N);
+words.forEach((w,i)=>{
+  const unlocked=22+(LANG_COUNT-22)*Math.pow(clamp(w.appear/9,0,1),0.8);
+  const ph=order[Math.min(Math.floor(rnd()*unlocked),LANG_COUNT-1)];
+  const h=WORD_H*U(0.8,1.3), len=h*atlas.aspect[ph];
+  const ring=norm([randn(),randn(),randn()]), rad=0.4+2.4*Math.pow(rnd(),0.7);
+  const scat=[ring[0]*rad,-0.45+ring[1]*rad*1.1,ring[2]*rad];
+  const sdir=norm([randn(),randn()*0.35,randn()]), drift=mul(sdir,U(0.05,0.30)*(rnd()<0.5?-1:1));
+  const swirl=[randn()*0.3,randn()*0.3,randn()*0.3];
+  const start=w.appear+U(1.6,2.6)*0.5, span=U(1.4,2.6), ssz=2.2+4*Math.pow(rnd(),5);
+  const o=i*STRIDE;
+  if(w.petal){ buf.set([w.pid,w.s,w.v, w.tilt,w.phase,0, 0,0,0, 0,0,0,w.shine, 0,ph,h,len],o); }
+  else { buf.set([...w.pos,...w.dir,...w.nrm,...w.col,w.shine, 1,ph,h,len],o); }
+  buf.set([w.appear,start,span,ssz, ...scat,...sdir,...drift,...swirl],o+17);
+  appearArr[i]=w.appear; first[ph]=Math.min(first[ph],w.appear);
+});
+/* fireworks: bursts of greeting words around the rose */
+const FW=[];
+for(let k=0;k<28;k++){
+  const t0=19+16.2*Math.pow(k/27,0.85), a=U(0,TAU), R=U(1.1,1.9), c=[R*Math.cos(a),U(-0.35,1.0),R*Math.sin(a)];
+  const pal=[[255,214,120],[255,110,180],[120,230,255],[255,255,255],[190,140,255]][Math.floor(rnd()*5)];
+  const sp=U(0.95,1.7), life=U(2.2,3.0);
+  for(let i=0;i<110;i++)FW.push({c,dir:norm([randn(),randn(),randn()]),sp:sp*U(0.6,1.1),t0,life,col:pal.map(v=>v/255*U(0.8,1.2)),ph:rnd()});
+}
+const NF=FW.length, NT=N+NF;
+const fbuf=new Float32Array(NF*STRIDE);
+FW.forEach((w,i)=>{
+  const ph=rnd()<0.2?LANG_COUNT+(rnd()<0.5?0:1):Math.floor(rnd()*LANG_COUNT);
+  const h=WORD_H*U(1.8,2.6), len=h*atlas.aspect[ph];
+  fbuf.set([...w.c,...w.dir,w.sp,w.ph,0,...w.col,1, 2,ph,h,len, w.t0,0,w.life,1, 0,0,0,0,0,0,0,0,0,0,0,0],i*STRIDE);
+});
+const sortedAppear=Float32Array.from(appearArr).sort(), sortedFirst=Float32Array.from(first).sort();
+const upperBound=(arr,x)=>{let lo=0,hi=arr.length;while(lo<hi){const m=(lo+hi)>>1;if(arr[m]<=x)lo=m+1;else hi=m;}return lo;};
+
+/* ============================== WebGL ============================== */
+const canvas=document.getElementById("gl");
+const gl=canvas.getContext("webgl2",{antialias:false,alpha:false,powerPreference:"high-performance"});
+function fail(msg){const e=document.getElementById("err");e.style.display="grid";e.textContent=msg;throw new Error(msg);}
+if(!gl)fail("WebGL2 is not available in this browser. Try Chrome, Edge or Firefox with hardware acceleration enabled.");
+const extFloat=gl.getExtension("EXT_color_buffer_float"), extAniso=gl.getExtension("EXT_texture_filter_anisotropic");
+const HDR=!!extFloat;
+
+const VS=`#version 300 es
+precision highp float; precision highp int;
+layout(location=0) in vec2 aCorner;
+layout(location=1) in vec3 aPosA;  layout(location=2) in vec3 aDirA;  layout(location=3) in vec3 aNrm;
+layout(location=4) in vec4 aCol;   layout(location=5) in vec4 aInfo;  layout(location=6) in vec4 aTime;
+layout(location=7) in vec3 aScat;  layout(location=8) in vec3 aSDir;  layout(location=9) in vec3 aDrift; layout(location=10) in vec3 aSwirl;
+uniform float uT, uFocal, uTmin; uniform vec2 uRes;
+uniform vec3 uCam, uRight, uUp, uFwd;
+uniform sampler2D uTab, uPet, uRects;
+out vec2 vUV; out vec3 vCol; out float vZ;
+const float N_=${NEAR.toFixed(3)}, F_=${FAR.toFixed(1)};
+const vec3 C_BUD=vec3(${C.bud.map(v=>(v/255).toFixed(4))}), C_DEEP=vec3(${C.deep.map(v=>(v/255).toFixed(4))}), C_PINK=vec3(${C.pink.map(v=>(v/255).toFixed(4))});
+const vec3 C_PALE=vec3(${C.pale.map(v=>(v/255).toFixed(4))}), C_WHITE=vec3(${C.white.map(v=>(v/255).toFixed(4))}), C_SCAT=vec3(${C.scatter.map(v=>(v/255).toFixed(4))});
+void main(){
+  vec3 pos,d,col; float size,alpha,e=1.;
+  if(aInfo.x>1.5){
+    gl_Position=vec4(2.,2.,2.,1.);
+#ifndef PASS2
+    return;
+#endif
+    float tau=uT-aTime.x, life=aTime.z;
+    if(tau<0.||tau>life)return;
+    float kk=2.2, sp=aNrm.x;
+    pos=aPosA+aDirA*sp*(1.-exp(-kk*tau))/kk+vec3(0.,-0.12*tau*tau,0.);
+    d=normalize(aDirA+vec3(0.,-0.12*tau,0.));
+    size=1.; col=aCol.xyz*1.5;
+    alpha=smoothstep(0.,0.06,tau)*(1.-smoothstep(0.5*life,life,tau))*(0.75+0.25*sin(tau*24.+aNrm.y*6.));
+  } else {
+  vec3 tpos,tdir,tnrm,tcol;
+  if(aInfo.x<0.5){
+    int pid=int(aPosA.x+0.5); float s=aPosA.y, v=aPosA.z;
+    float idx=s*float(${STEPS-1}); int k0=clamp(int(floor(idx)),0,${STEPS-2}); float w=idx-float(k0);
+    vec4 t0=texelFetch(uTab,ivec2(k0,pid),0), t1=texelFetch(uTab,ivec2(k0+1,pid),0);
+    float r=mix(t0.x,t1.x,w), h=mix(t0.y,t1.y,w), th=mix(t0.z,t1.z,w), b=t0.w;
+    vec4 pp=texelFetch(uPet,ivec2(pid,0),0); // phi, half, L, f
+    float shape=(0.25+0.75*smoothstep(0.,0.55,s))*(1.-0.3*smoothstep(0.7,1.,s));
+    float ang=pp.x+v*pp.y*shape;
+    r+=0.10*pp.z*v*v*s;
+    h+=0.018*sin(11.*s+aDirA.y)*pow(abs(v),2.5)*s*s*b;
+    float ca=cos(ang), sa=sin(ang);
+    tpos=vec3(r*ca,h,r*sa);
+    vec3 az=vec3(-sa,0.,ca), upv=vec3(ca*sin(th),cos(th),sa*sin(th));
+    tdir=normalize(az*cos(aDirA.x)+upv*sin(aDirA.x));
+    tnrm=vec3(cos(th)*ca,-sin(th),cos(th)*sa);
+    float f=pp.w;
+    vec3 bud=mix(C_BUD*(0.85+0.3*s),C_WHITE,0.35*smoothstep(0.85,1.,s));
+    float deep=clamp((1.-f)*1.5-0.15,0.,1.);
+    vec3 fl=mix(C_PINK,C_DEEP,deep*(0.55+0.45*(1.-s)));
+    fl=mix(fl,C_PALE,clamp(pow(f,1.2)*pow(s,1.5)*0.95,0.,1.));
+    fl=mix(fl,C_WHITE,clamp(f*smoothstep(0.7,1.,s)*0.8,0.,1.));
+    tcol=mix(bud,fl,b)*aCol.w;
+  } else { tpos=aPosA; tdir=aDirA; tnrm=aNrm; tcol=aCol.xyz*aCol.w; }
+  e=clamp((uT-aTime.y)/aTime.z,0.,1.); e=1.-pow(1.-e,3.);
+  pos=(aScat+aDrift*min(uT,aTime.y))*(1.-e)+tpos*e+aSwirl*sin(3.14159265*e);
+  d=normalize(aSDir*(1.-e)+tdir*e);
+  size=1.+(aTime.w-1.)*pow(1.-e,2.);
+  float shade=mix(1.,0.55+0.45*abs(dot(tnrm,normalize(uCam-pos))),e);
+  col=mix(C_SCAT,tcol,e)*shade;
+  alpha=smoothstep(aTime.x,aTime.x+0.8,uT)*(0.6+0.4*e);
+  }
+  vec3 rel=pos-uCam; float zc=dot(rel,uFwd);
+  vec3 hv=d*aInfo.w*size*0.5, ra=rel-hv, rb=rel+hv;
+  float za=dot(ra,uFwd), zb=dot(rb,uFwd);
+  gl_Position=vec4(2.,2.,2.,1.);
+  if(min(za,zb)<N_||alpha<0.005)return;
+  vec2 pa=uRes*0.5+uFocal*vec2(dot(ra,uRight),-dot(ra,uUp))/za;
+  vec2 pb=uRes*0.5+uFocal*vec2(dot(rb,uRight),-dot(rb,uUp))/zb;
+  vec2 c=(pa+pb)*0.5, dv=pb-pa; float len=length(dv);
+  float hpx=aInfo.z*size*uFocal/zc;
+  float reach=len+hpx+30.;
+  if(c.x<-reach||c.x>uRes.x+reach||c.y<-reach||c.y>uRes.y+reach)return;
+  vec2 dir=len>1e-4?dv/len:vec2(1.,0.); if(dir.x<0.)dir=-dir;
+  vec2 upS=vec2(dir.y,-dir.x);
+#ifdef PASS2
+  float thick=max(hpx,1.6);
+#else
+  if(e<0.9)return;
+  float thick=max(min(hpx*0.35,4.),1.6);
+#endif
+  vec2 p=c+dir*(aCorner.x*len*0.5)+upS*(aCorner.y*thick*0.5);
+  float ndcz=(F_+N_)/(F_-N_)-2.*F_*N_/((F_-N_)*zc);
+  gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,ndcz,1.);
+  vec4 rc=texelFetch(uRects,ivec2(int(aInfo.y+0.5),0),0);
+  vUV=vec2(mix(rc.x,rc.z,aCorner.x*0.5+0.5),mix(rc.w,rc.y,aCorner.y*0.5+0.5));
+  float tb=smoothstep(0.75*uTmin,1.15*uTmin,len);
+  float fade=mix(0.2+0.8*e,1.,tb);
+  float fog=clamp(1.25-0.10*(zc-2.),0.35,1.);
+  float boost=clamp(4./max(hpx,0.5),1.,3.5);
+  vCol=col*alpha*fade*fog*boost*0.85; vZ=zc;
+}`;
+const FS1=`#version 300 es
+precision highp float; layout(location=0) out vec4 o; void main(){o=vec4(0.);}`;
+const FS2=`#version 300 es
+precision highp float;
+in vec2 vUV; in vec3 vCol; in float vZ;
+uniform sampler2D uAtlas, uDepth; uniform vec2 uRes; uniform float uFocal;
+layout(location=0) out vec4 o;
+const float N_=${NEAR.toFixed(3)}, F_=${FAR.toFixed(1)};
+void main(){
+  float a=texture(uAtlas,vUV).a;
+  float d=texture(uDepth,gl_FragCoord.xy/uRes).r;
+  float zl=2.*F_*N_/(F_+N_-(2.*d-1.)*(F_-N_));
+  float tol=0.010+4.5*zl/uFocal;
+  float vis=clamp(1.-(vZ-zl-tol)/tol,0.10,1.);
+  o=vec4(vCol*a*vis,1.);
+}`;
+const VSQ=`#version 300 es
+out vec2 uv; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const FSBLUR=`#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D uTex; uniform vec2 uDir; layout(location=0) out vec4 o;
+void main(){ vec3 s=texture(uTex,uv).rgb*0.2270270;
+  s+=(texture(uTex,uv+uDir*1.3846).rgb+texture(uTex,uv-uDir*1.3846).rgb)*0.3162162;
+  s+=(texture(uTex,uv+uDir*3.2308).rgb+texture(uTex,uv-uDir*3.2308).rgb)*0.0702703; o=vec4(s,1.); }`;
+const FSCOMP=`#version 300 es
+precision highp float; in vec2 uv; uniform sampler2D uScene, uBloom; uniform vec2 uRes; layout(location=0) out vec4 o;
+void main(){ vec3 c=texture(uScene,uv).rgb+0.42*texture(uBloom,uv).rgb;
+  vec3 img=1.-exp(-c*1.25); img+=vec3(3.,1.,4.)/255.;
+  float n=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); img+=(n-0.5)/255.;
+  o=vec4(img,1.); }`;
+
+function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))fail("Shader error: "+gl.getShaderInfoLog(s));return s;}
+function program(vs,fs,defs=""){const p=gl.createProgram();
+  gl.attachShader(p,compile(gl.VERTEX_SHADER,defs?vs.replace("precision highp float;",defs+"\nprecision highp float;"):vs));
+  gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))fail("Link error: "+gl.getProgramInfoLog(p));
+  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm]=gl.getUniformLocation(p,nm);}
+  return {p,u};}
+// "#version" must stay first: inject the define after it
+const vsDefs=(d)=>VS.replace("#version 300 es","#version 300 es\n"+d);
+function prog(vsSrc,fsSrc){const p=gl.createProgram();
+  gl.attachShader(p,compile(gl.VERTEX_SHADER,vsSrc));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fsSrc));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))fail("Link error: "+gl.getProgramInfoLog(p));
+  const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){const nm=gl.getActiveUniform(p,i).name;u[nm]=gl.getUniformLocation(p,nm);}return {p,u};}
+const P1=prog(vsDefs(""),FS1), P2=prog(vsDefs("#define PASS2"),FS2);
+const PBLUR=prog(VSQ,FSBLUR), PCOMP=prog(VSQ,FSCOMP);
+
+/* geometry */
+const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+const corner=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,corner);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1, 1,-1, -1,1, 1,1]),gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const inst=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,inst); {const all=new Float32Array((N+NF)*STRIDE);all.set(buf,0);all.set(fbuf,N*STRIDE);gl.bufferData(gl.ARRAY_BUFFER,all,gl.STATIC_DRAW);}
+[[1,3,0],[2,3,3],[3,3,6],[4,4,9],[5,4,13],[6,4,17],[7,3,21],[8,3,24],[9,3,27],[10,3,30]].forEach(([loc,size,off])=>{
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,size,gl.FLOAT,false,STRIDE*4,off*4); gl.vertexAttribDivisor(loc,1);});
+gl.bindVertexArray(null);
+const vaoQ=gl.createVertexArray();
+
+/* textures */
+function tex2D(w,h,internal,format,type,data,filter){
+  const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,type,data);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter===gl.NEAREST?gl.NEAREST:gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;}
+const atlasTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,atlasTex);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,atlas.cv);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+if(extAniso)gl.texParameterf(gl.TEXTURE_2D,extAniso.TEXTURE_MAX_ANISOTROPY_EXT,4);
+const rectData=new Float32Array(PHRASES.length*4);
+atlas.rects.forEach((r,i)=>{rectData.set([(r[0]+2)/atlas.AW,(r[1]+2)/atlas.AH,(r[0]+r[2]-2)/atlas.AW,(r[1]+r[3]-2)/atlas.AH],i*4);});
+const rectTex=tex2D(PHRASES.length,1,gl.RGBA32F,gl.RGBA,gl.FLOAT,rectData,gl.NEAREST);
+const petData=new Float32Array(PETALS*4);
+for(let i=0;i<PETALS;i++)petData.set([pet.phi[i],pet.half[i],pet.L[i],pet.f[i]],i*4);
+const petTex=tex2D(PETALS,1,gl.RGBA32F,gl.RGBA,gl.FLOAT,petData,gl.NEAREST);
+const tabData=new Float32Array((STEPS+1)*PETALS*4);
+const tabTex=tex2D(STEPS+1,PETALS,gl.RGBA32F,gl.RGBA,gl.FLOAT,tabData,gl.NEAREST);
+function updatePetalTable(bloom){
+  for(let i=0;i<PETALS;i++){
+    const b=smooth(pet.opens[i],pet.opens[i]+0.55,bloom);let cr=0,ch=0;
+    const th=pet.closed[i].map((c,j)=>c+(pet.open[i][j]-c)*b);
+    for(let j=0;j<=STEPS;j++){cr+=Math.sin(th[j]);ch+=Math.cos(th[j]);
+      tabData.set([pet.r0[i]+pet.L[i]*cr/STEPS,pet.L[i]*ch/STEPS,th[j],b],(i*(STEPS+1)+j)*4);}
+  }
+  gl.bindTexture(gl.TEXTURE_2D,tabTex);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,STEPS+1,PETALS,gl.RGBA,gl.FLOAT,tabData);
+}
+
+/* framebuffers */
+let W=0,H=0,sceneFBO,sceneTex,depthFBO,depthTex,bloom=[];
+function makeTarget(w,h){const t=HDR?tex2D(w,h,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,null,gl.LINEAR):tex2D(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,null,gl.LINEAR);
+  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return {t,f,w,h};}
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,QUALITY);
+  const w=Math.max(2,Math.round(canvas.clientWidth*dpr)),h=Math.max(2,Math.round(canvas.clientHeight*dpr));
+  if(w===W&&h===H)return; W=w;H=h;canvas.width=w;canvas.height=h;
+  sceneFBO=makeTarget(w,h);
+  depthTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,depthTex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  depthFBO=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,depthFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depthTex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+  const bw=Math.max(2,w>>2),bh=Math.max(2,h>>2);bloom=[makeTarget(bw,bh),makeTarget(bw,bh)];
+}
+const params=new URLSearchParams(location.search);
+const QUALITY=parseFloat(params.get("q")||"1.5");
+
+/* ============================== camera & state ============================== */
+let time=params.has("t")?parseFloat(params.get("t")):0, paused=true, userAz=0,userEl=0,userZoom=1;
+function camera(t){
+  const [x,y,z,dist,elev]=track(t,CAMERA);
+  const az=AZ_RATE*t+userAz, el=clamp(elev*Math.PI/180+userEl,-1.45,1.5), D=dist*userZoom;
+  const off=[Math.cos(el)*Math.sin(az),Math.sin(el),Math.cos(el)*Math.cos(az)];
+  const pos=[x+D*off[0],y+D*off[1],z+D*off[2]], fwd=mul(off,-1), right=norm([-fwd[2],0,fwd[0]]), up=cross(right,fwd);
+  return {pos,fwd,right,up};
+}
+function setU(p,name,fn,...a){const l=p.u[name];if(l!==undefined&&l!==null)gl[fn](l,...a);}
+function frame(t){
+  resize();
+  const cam=camera(t), bl=bloomAt(t);
+  const tanH=Math.tan(FOV*Math.PI/360), focal=Math.min(H/2/tanH, W/2/(tanH*9/16));
+  updatePetalTable(bl);
+  gl.bindVertexArray(vao);
+  const bindTex=(unit,tex)=>{gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);};
+  const common=(P)=>{gl.useProgram(P.p);
+    setU(P,"uT","uniform1f",t);setU(P,"uFocal","uniform1f",focal);setU(P,"uTmin","uniform1f",70*H/1920*1.3333);setU(P,"uRes","uniform2f",W,H);
+    setU(P,"uCam","uniform3f",...cam.pos);setU(P,"uRight","uniform3f",...cam.right);setU(P,"uUp","uniform3f",...cam.up);setU(P,"uFwd","uniform3f",...cam.fwd);
+    bindTex(0,tabTex);setU(P,"uTab","uniform1i",0);bindTex(1,petTex);setU(P,"uPet","uniform1i",1);bindTex(2,rectTex);setU(P,"uRects","uniform1i",2);};
+  // pass 1: depth only
+  gl.bindFramebuffer(gl.FRAMEBUFFER,depthFBO);gl.viewport(0,0,W,H);
+  gl.colorMask(false,false,false,false);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);
+  common(P1);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,NT);
+  // pass 2: additive words
+  gl.bindFramebuffer(gl.FRAMEBUFFER,sceneFBO.f);gl.viewport(0,0,W,H);
+  gl.colorMask(true,true,true,true);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+  common(P2);bindTex(3,atlasTex);setU(P2,"uAtlas","uniform1i",3);bindTex(4,depthTex);setU(P2,"uDepth","uniform1i",4);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,NT);
+  gl.disable(gl.BLEND);gl.bindVertexArray(vaoQ);
+  // bloom
+  let src=sceneFBO.t;
+  for(let i=0;i<2;i++){
+    for(let a=0;a<2;a++){
+      const dst=bloom[a];gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,dst.w,dst.h);gl.useProgram(PBLUR.p);
+      bindTex(0,src);setU(PBLUR,"uTex","uniform1i",0);setU(PBLUR,"uDir","uniform2f",a?0:1/dst.w*(1+i),a?1/dst.h*(1+i):0);
+      gl.drawArrays(gl.TRIANGLES,0,3);src=dst.t;
+    }
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(PCOMP.p);
+  bindTex(0,sceneFBO.t);setU(PCOMP,"uScene","uniform1i",0);bindTex(1,bloom[1].t);setU(PCOMP,"uBloom","uniform1i",1);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+
+/* ============================== interface ============================== */
+const chips=document.getElementById("chips"),chipEls=PHASES.map(([n,t0])=>{const b=document.createElement("button");b.textContent=n;
+  b.onclick=e=>{e.stopPropagation();time=t0;};chips.appendChild(b);return b;});
+const $=id=>document.getElementById(id);
+const LINES=[[5,"Manoucha,"],[8.5,"before this year ends,<br>I want you to know something."],[13,"You are the love<br>of my life."],
+  [17.5,"And your eyes... so beautiful<br>that I forget what I was saying<br>every time they meet mine."],
+  [23.5,"With you, even an ordinary day<br>feels like something in bloom."],[28.5,"Your smile is my favourite<br>place to come home to."],
+  [33.5,"In 2027, and every year after,<br>I want to keep choosing you."],[39,"Happy New Year, my love.<br>I love you. ♥"]];
+function message(t){let i=-1;while(i+1<LINES.length&&LINES[i+1][0]<=t)i++;const c=$("caption");
+  if(i<0){c.style.opacity=0;return;}
+  if(c.dataset.i!=i){c.dataset.i=i;c.innerHTML=LINES[i][1];}
+  const end=i+1<LINES.length?LINES[i+1][0]:1e9;c.style.opacity=smooth(LINES[i][0],LINES[i][0]+1,t)*(1-smooth(end-0.7,end,t));}
+/* her name, written by fireworks */
+const nc=$("name"),ng=nc.getContext("2d");let dots=[],nw=0,nh=0;
+function buildName(){nw=nc.width=nc.clientWidth;nh=nc.height=nc.clientHeight;
+  const m=document.createElement("canvas");m.width=nw;m.height=nh;const g=m.getContext("2d");
+  const size=Math.min(nw*0.21,nh*0.13),cy=nh*0.12;g.font="italic 700 "+size+"px Garamond,Georgia,serif";g.textAlign="center";g.textBaseline="middle";g.fillStyle="#fff";g.fillText("Manoucha",nw/2,cy);
+  const d=g.getImageData(0,0,nw,nh).data,step=Math.max(3,Math.round(size/22)),r=mulberry32(11);dots=[];
+  for(let y=0;y<nh;y+=step)for(let x=0;x<nw;x+=step)if(d[(y*nw+x)*4+3]>128)dots.push({x,y,cx:nw/2+(x-nw/2)*0.15,cy,delay:r()*1.2,p:r()*TAU,c:["#ffd676","#ff6eb4","#fff2f8"][Math.floor(r()*3)]});}
+function nameShow(t){if(nw!==nc.clientWidth||nh!==nc.clientHeight)buildName();ng.clearRect(0,0,nw,nh);if(t<31)return;
+  ng.globalCompositeOperation="lighter";
+  for(const d of dots){const e=clamp((t-31-d.delay)/2,0,1);if(!e)continue;const k=1-Math.pow(1-e,3);
+    ng.globalAlpha=0.65+0.35*Math.sin(t*7+d.p);ng.fillStyle=d.c;ng.beginPath();
+    ng.arc(lerp(d.cx,d.x,k),lerp(d.cy,d.y,k)+Math.sin(Math.PI*k)*Math.sin(d.p)*60,1.6,0,TAU);ng.fill();}}
+$("open").onclick=()=>{$("open").classList.add("gone");time=0;paused=false;last=performance.now();};
+if(params.has("t"))$("open").classList.add("gone");
+function hud(t){
+  const ph=PHASES.reduce((a,[_,t0],i)=>t>=t0?i:a,0);chipEls.forEach((b,i)=>b.classList.toggle("on",i===ph));
+  $("nPhrases").textContent=upperBound(sortedAppear,t).toLocaleString("en-US");
+  $("nLangs").textContent=upperBound(sortedFirst,t);
+  $("clock").textContent=String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t)%60).padStart(2,"0");
+  $("fill").style.width=(100*t/DURATION)+"%";
+  message(t);$("year").style.opacity=smooth(35,37,t);nameShow(t);
+}
+$("barwrap").addEventListener("pointerdown",e=>{const r=$("bar").getBoundingClientRect();time=clamp((e.clientX-r.left)/r.width,0,1)*DURATION;});
+let drag=null;
+canvas.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);canvas.classList.add("drag");});
+canvas.addEventListener("pointermove",e=>{if(!drag)return;userAz-=(e.clientX-drag[0])*0.005;userEl+=(e.clientY-drag[1])*0.004;drag=[e.clientX,e.clientY];});
+canvas.addEventListener("pointerup",()=>{drag=null;canvas.classList.remove("drag");});
+canvas.addEventListener("wheel",e=>{e.preventDefault();userZoom=clamp(userZoom*Math.exp(e.deltaY*0.001),0.4,2.5);},{passive:false});
+canvas.addEventListener("dblclick",()=>{userAz=userEl=0;userZoom=1;});
+addEventListener("keydown",e=>{
+  if(e.code==="Space"){paused=!paused;e.preventDefault();}
+  else if(e.key==="ArrowLeft")time=Math.max(0,time-2);
+  else if(e.key==="ArrowRight")time=Math.min(DURATION-0.01,time+2);
+  else if(e.key==="r"||e.key==="R")time=0;
+  else if(e.key==="f"||e.key==="F"||e.key==="F11"){e.preventDefault();document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+  else if(e.key==="h"||e.key==="H")$("hud").classList.toggle("off");
+});
+let last=performance.now();
+function loop(now){
+  const dt=Math.min((now-last)/1000,0.1);last=now;
+  if(!paused)time=Math.min(time+dt,DURATION);
+  frame(time);hud(time);requestAnimationFrame(loop);
+}
+window.__setTime=t=>{time=t;paused=true;};
+window.__info={words:N,languages:LANG_COUNT};
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
